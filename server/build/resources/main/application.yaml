@@ -1,0 +1,23 @@
+ktor:
+  deployment:
+    port: 8080
+  application:
+    modules:
+      - com.taskplanner.MainKt.module
+
+jwt:
+  secret: "taskplanner-secret-key-change-in-production"
+  issuer: "taskplanner"
+  audience: "taskplanner-users"
+  realm: "Task Planner"
+
+database:
+  # embedded=true uses H2 in-memory (no setup needed, data lost on restart)
+  # embedded=false uses PostgreSQL (create DB "taskplanner" in PostgreSQL first)
+  embedded: true
+  url: "jdbc:postgresql://localhost:5432/taskplanner"
+  user: "postgres"
+  password: "postgres"
+
+firebase:
+  apiKey: "AIzaSyDac6RkFztACCpQKJrEEj5dvWG-M-6B9h4"
