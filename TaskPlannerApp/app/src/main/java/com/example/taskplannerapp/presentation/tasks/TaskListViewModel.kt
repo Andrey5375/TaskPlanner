@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 data class TaskListUiState(
     val tasks: List<Task> = emptyList(),
     val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val error: String? = null
 )
 
@@ -29,19 +30,36 @@ class TaskListViewModel(
         loadTasks()
     }
 
-    fun loadTasks() {
+    fun loadTasks(silent: Boolean = false) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
+            if (silent) {
+                // Тихое обновление — список не исчезает, просто крутится маленький индикатор
+                _uiState.value = _uiState.value.copy(isRefreshing = true, error = null)
+            } else {
+                _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            }
             getTasksUseCase().fold(
-                onSuccess = { _uiState.value = TaskListUiState(tasks = it) },
-                onFailure = { _uiState.value = TaskListUiState(error = it.message) }
+                onSuccess = { tasks ->
+                    val sorted = tasks.sortedWith(
+                        compareBy<Task> { it.isCompleted }
+                            .thenBy { it.dueDate ?: "9999-99-99" }
+                    )
+                    _uiState.value = TaskListUiState(tasks = sorted)
+                },
+                onFailure = {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        isRefreshing = false,
+                        error = it.message
+                    )
+                }
             )
         }
     }
 
     fun deleteTask(id: Int) {
         viewModelScope.launch {
-            deleteTaskUseCase(id).onSuccess { loadTasks() }
+            deleteTaskUseCase(id).onSuccess { loadTasks(silent = true) }
                 .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
         }
     }
@@ -49,7 +67,7 @@ class TaskListViewModel(
     fun toggleComplete(task: Task) {
         viewModelScope.launch {
             updateTaskUseCase(task.copy(isCompleted = !task.isCompleted))
-                .onSuccess { loadTasks() }
+                .onSuccess { loadTasks(silent = true) }
                 .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
         }
     }

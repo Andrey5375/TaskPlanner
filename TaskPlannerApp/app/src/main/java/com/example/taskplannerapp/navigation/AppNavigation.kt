@@ -2,6 +2,8 @@ package com.example.taskplannerapp.navigation
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -41,8 +43,17 @@ fun AppNavigation(context: Context) {
             )
         }
 
-        composable(Routes.TASK_LIST) {
+        composable(Routes.TASK_LIST) { entry ->
+            // Получаем сигнал обновления от экрана добавления/редактирования
+            val shouldRefresh by entry.savedStateHandle
+                .getStateFlow("shouldRefresh", false)
+                .collectAsState()
+
             TaskListScreen(
+                shouldRefresh = shouldRefresh,
+                onRefreshHandled = {
+                    entry.savedStateHandle["shouldRefresh"] = false
+                },
                 onAddTask = { navController.navigate(Routes.ADD_TASK) },
                 onEditTask = { task ->
                     val taskJson = Gson().toJson(task)
@@ -61,7 +72,13 @@ fun AppNavigation(context: Context) {
         composable(Routes.ADD_TASK) {
             AddEditTaskScreen(
                 existingTask = null,
-                onSaved = { navController.popBackStack() },
+                onSaved = {
+                    // Сигнализируем списку задач что нужно обновиться
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set("shouldRefresh", true)
+                    navController.popBackStack()
+                },
                 onBack = { navController.popBackStack() }
             )
         }
@@ -74,7 +91,12 @@ fun AppNavigation(context: Context) {
             val task = Gson().fromJson(taskJson, Task::class.java)
             AddEditTaskScreen(
                 existingTask = task,
-                onSaved = { navController.popBackStack() },
+                onSaved = {
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set("shouldRefresh", true)
+                    navController.popBackStack()
+                },
                 onBack = { navController.popBackStack() }
             )
         }
